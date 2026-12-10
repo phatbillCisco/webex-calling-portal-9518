@@ -1,0 +1,17 @@
+{
+  "name": "webex-calling-portal",
+  "version": "1.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Local portal for Webex Calling active calls by location and PSTN method.",
+  "engines": {
+    "node": ">=20"
+  },
+  "scripts": {
+    "start": "node server/index.js",
+    "test": "node --test"
+  },
+  "dependencies": {
+    "express": "^4.22.3"
+  }
+}

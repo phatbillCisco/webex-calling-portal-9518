@@ -1,0 +1,114 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <meta name="referrer" content="no-referrer">
+  <title>Webex Calling status</title>
+  <link rel="stylesheet" href="/styles.css">
+</head>
+<body>
+  <header class="top">
+    <div class="brand">
+      <span class="mark" aria-hidden="true"></span>
+      <div>
+        <p class="eyebrow">Local portal</p>
+        <h1>Webex Calling status</h1>
+      </div>
+    </div>
+    <div class="top-meta">
+      <p id="live" class="live">Connecting</p>
+      <p id="org" class="org"></p>
+    </div>
+  </header>
+  <main>
+    <details id="setup" class="panel" open>
+      <summary>Connect to Control Hub</summary>
+      <p class="lede">This portal reads Webex Calling locations, the PSTN connection on each location, and live call state. Organization-wide calls require a Service App that an administrator has authorized in Control Hub.</p>
+      <ol class="steps">
+        <li>In the <a href="https://developer.webex.com/my-apps" rel="noopener noreferrer">Webex Developer portal</a>, create a Service App with these scopes: <code>spark-admin:calls_read</code>, <code>spark-admin:telephony_config_read</code>, <code>spark-admin:telephony_pstn_read</code>, <code>spark-admin:people_read</code>, <code>spark-admin:workspaces_read</code>. Add <code>spark-admin:organizations_read</code> if you want the organization name.</li>
+        <li>In Control Hub, open Management → Apps → Service Apps, select the app, and authorize it.</li>
+        <li>Back on the Service App page, copy the client ID, client secret, and the refresh token for that organization.</li>
+        <li>For live webhooks, start an HTTPS tunnel to this process first, then paste its public origin below. Webex checks that URL while the webhook is created.</li>
+      </ol>
+      <form id="connect-form">
+        <div class="fields">
+          <label>Client ID <input id="client-id" name="clientId" autocomplete="off" spellcheck="false" autocapitalize="off"></label>
+          <label>Client secret <input id="client-secret" name="clientSecret" type="password" autocomplete="off" spellcheck="false"></label>
+          <label>Refresh token <input id="refresh-token" name="refreshToken" type="password" autocomplete="off" spellcheck="false"></label>
+          <label>Public webhook origin <input id="public-url" name="publicBaseUrl" placeholder="https://your-name.trycloudflare.com" autocomplete="off" spellcheck="false"></label>
+        </div>
+        <details class="advanced">
+          <summary>Access token only</summary>
+          <label>Access token <input id="access-token" name="accessToken" type="password" autocomplete="off" spellcheck="false"></label>
+          <p class="hint">Use this only for a short session. A refresh token keeps the portal connected after the access token expires.</p>
+        </details>
+        <label class="check"><input id="poll" type="checkbox"> Also poll the call API every minute for organizations with 100 or fewer calling lines</label>
+        <div class="actions">
+          <button type="submit" id="save">Connect</button>
+          <button type="button" id="preview" class="secondary">Preview with sample data</button>
+          <button type="button" id="disconnect" class="danger" hidden>Forget credentials</button>
+        </div>
+        <p id="form-error" class="form-error" role="alert"></p>
+      </form>
+    </details>
+
+    <section id="dashboard" hidden>
+      <div id="banner" class="banner" hidden></div>
+      <div id="warnings" class="warnings" hidden></div>
+      <div id="stats" class="stats" aria-live="polite"></div>
+      <div class="toolbar">
+        <label class="search">Search locations
+          <input id="search" type="search" placeholder="Name or PSTN method">
+        </label>
+        <label class="check"><input id="hide-empty" type="checkbox"> Hide locations with no active calls</label>
+        <div class="actions">
+          <button type="button" id="sync" class="secondary">Sync locations</button>
+          <button type="button" id="seed">Load active calls</button>
+          <button type="button" id="register" class="secondary">Register webhook</button>
+          <button type="button" id="exit-demo" class="secondary" hidden>Exit preview</button>
+        </div>
+      </div>
+      <p id="progress" class="hint"></p>
+      <div class="table-wrap">
+        <table>
+          <caption>Active calls by location and PSTN method</caption>
+          <thead>
+            <tr>
+              <th>Location</th>
+              <th>PSTN method</th>
+              <th class="num">Active</th>
+              <th class="num">On PSTN</th>
+              <th class="num">On-net</th>
+              <th class="num">Emergency</th>
+            </tr>
+          </thead>
+          <tbody id="locations"></tbody>
+        </table>
+      </div>
+      <p class="footnote">A call between two locations counts in both rows. The session total counts it once. On PSTN includes emergency calls. External and emergency calls use the PSTN connection configured for that location. Webex call events do not include a separate per-call trunk.</p>
+      <section class="detail">
+        <h2 id="detail-title">Active calls</h2>
+        <div class="table-wrap">
+          <table>
+            <thead>
+              <tr>
+                <th>Location</th>
+                <th>Party</th>
+                <th>Remote</th>
+                <th>Direction</th>
+                <th>State</th>
+                <th>Type</th>
+                <th>PSTN method in use</th>
+                <th>Started (Sitka)</th>
+              </tr>
+            </thead>
+            <tbody id="calls"></tbody>
+          </table>
+        </div>
+      </section>
+    </section>
+  </main>
+  <script src="/app.js" type="module"></script>
+</body>
+</html>
