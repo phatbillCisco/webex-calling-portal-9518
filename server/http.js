@@ -2,13 +2,14 @@ import crypto from 'node:crypto';
 import path from 'node:path';
 import { fileURLToPath } from 'node:url';
 import express from 'express';
+import { getIdentity } from '../cursor/identity.js';
 import { safeEqualString } from './domain.js';
 import { publicErrorText } from './log.js';
 import { PortalError } from './portal.js';
 
 const publicDir = path.join(path.dirname(fileURLToPath(import.meta.url)), '..', 'public');
 
-export function createApp({ portal, origins, log = () => {} }) {
+export function createApp({ portal, log = () => {} }) {
   const app = express();
   app.disable('x-powered-by');
   app.set('query parser', 'simple');
@@ -67,12 +68,14 @@ export function createApp({ portal, origins, log = () => {} }) {
     res.sendFile(path.join(publicDir, 'index.html'));
   });
 
-  app.get('/api/snapshot', (req, res) => {
+  app.get('/api/snapshot', async (req, res) => {
+    if (!(await requireViewer(req, res))) return;
     ensureCsrf(req, res);
     res.json(portal.snapshot());
   });
 
-  app.get('/api/events', (req, res) => {
+  app.get('/api/events', async (req, res) => {
+    if (!(await requireViewer(req, res))) return;
     res.writeHead(200, {
       'Content-Type': 'text/event-stream',
       Connection: 'keep-alive',
@@ -96,7 +99,7 @@ export function createApp({ portal, origins, log = () => {} }) {
         res.status(429).json({ error: 'Too many requests.' });
         return;
       }
-      if (!csrfOk(req, origins)) {
+      if (!csrfOk(req)) {
         res.status(403).json({ error: 'Reload the page and try again.' });
         return;
       }
@@ -104,7 +107,10 @@ export function createApp({ portal, origins, log = () => {} }) {
         res.status(415).json({ error: 'Send a JSON request.' });
         return;
       }
-      Promise.resolve(handler(req, res)).catch((error) => {
+      Promise.resolve((async () => {
+        if (!(await requireViewer(req, res))) return;
+        await handler(req, res);
+      })()).catch((error) => {
         const status = error instanceof PortalError ? error.status : 500;
         const message = error instanceof PortalError ? error.message : 'Something went wrong.';
         if (!(error instanceof PortalError)) log('error', 'request_failed', { detail: publicErrorText(error) });
@@ -164,19 +170,26 @@ function ensureCsrf(req, res) {
   const current = readCookie(req.headers.cookie, 'portal_csrf');
   if (/^[a-f0-9]{64}$/.test(current)) return current;
   const token = crypto.randomBytes(32).toString('hex');
-  res.append('Set-Cookie', `portal_csrf=${token}; Path=/; SameSite=Strict; Max-Age=86400`);
+  const secure = req.secure || req.get('x-forwarded-proto') === 'https';
+  res.append('Set-Cookie', `portal_csrf=${token}; Path=/; SameSite=Strict; Max-Age=86400${secure ? '; Secure' : ''}`);
   return token;
 }
 
-function csrfOk(req, origins) {
+async function requireViewer(req, res) {
+  const identity = await getIdentity(req);
+  if (identity.verified) return true;
+  if (!res.headersSent) res.status(401).json({ error: 'Sign in to open this portal.' });
+  return false;
+}
+
+function csrfOk(req) {
   const cookie = readCookie(req.headers.cookie, 'portal_csrf');
   const header = req.get('x-csrf-token') || '';
   if (!/^[a-f0-9]{64}$/.test(cookie) || !safeEqualString(cookie, header)) return false;
+  const site = (req.get('sec-fetch-site') || '').toLowerCase();
+  if (site) return site === 'same-origin' || site === 'none';
   const origin = req.get('origin');
-  if (origin && !origins().includes(origin)) return false;
-  const site = req.get('sec-fetch-site');
-  if (site && site !== 'same-origin') return false;
-  return true;
+  return Boolean(origin) && origin !== 'null';
 }
 
 function readCookie(header, name) {

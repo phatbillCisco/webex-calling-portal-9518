@@ -22,7 +22,7 @@ npm install
 npm start
 ```
 
-Open [http://127.0.0.1:8787](http://127.0.0.1:8787). The process listens on `127.0.0.1` and `::1` only.
+Open [http://127.0.0.1:8787](http://127.0.0.1:8787). Set `HOST=127.0.0.1` to listen on loopback only. The default listens on all interfaces so a hosted copy can receive traffic. Without Webex credentials the portal opens on sample calls for Anchorage, Juneau, and Sitka.
 
 `npm test` runs the local tests. They do not call Webex.
 
@@ -60,6 +60,10 @@ Paste only the origin, for example `https://your-name.trycloudflare.com`. The po
 **Load active calls** asks the member call API for calls already in progress. New calls then arrive on the webhook. Polling every minute is available for organizations with 100 or fewer calling lines.
 
 Call state is kept in memory. Restarting the process clears the board until the next webhook or **Load active calls**. Tokens are written to disk.
+
+## Hosted credentials
+
+On the published app, Webex credentials are read from `WEBEX_CLIENT_ID`, `WEBEX_CLIENT_SECRET`, and `WEBEX_REFRESH_TOKEN`. Leave them unset to keep the sample board. `WEBEX_PUBLIC_BASE_URL` is the public https origin Webex should call for webhooks. A private or team publish only admits signed-in Cursor viewers, so Webex’s own webhook requests may stop at that gate. **Load active calls** still works while you are signed in.
 
 ## Credentials on disk
 

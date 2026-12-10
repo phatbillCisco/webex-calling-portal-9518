@@ -23,19 +23,15 @@ export function start() {
     writeLog('error', 'startup_failed', { detail: publicErrorText(error) });
     process.exit(1);
   }
-  const origins = () => [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
-  const app = createApp({ portal, origins, log: writeLog });
-  const server = app.listen(port, '127.0.0.1', () => {
+  const host = process.env.HOST || '0.0.0.0';
+  const app = createApp({ portal, log: writeLog });
+  const server = app.listen(port, host, () => {
     console.log(`Webex Calling status portal is at http://127.0.0.1:${port}`);
-    writeLog('info', 'listening', { port, host: '127.0.0.1' });
+    writeLog('info', 'listening', { port, host });
     void portal.init();
   });
   server.requestTimeout = 0;
   server.headersTimeout = 20_000;
-  const onV6 = app.listen(port, '::1');
-  onV6.on('error', () => {});
-  onV6.requestTimeout = 0;
-  onV6.headersTimeout = 20_000;
 
   process.on('unhandledRejection', (error) => {
     writeLog('error', 'unhandled_rejection', { detail: publicErrorText(error) });

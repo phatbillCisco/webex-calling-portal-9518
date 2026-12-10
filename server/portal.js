@@ -75,6 +75,30 @@ class Portal {
         : 'Saved credentials could not be read.';
       this.log('warn', 'secrets_unreadable', {});
     }
+    this.applyEnvironment(process.env);
+    if (!this.creds?.accessToken && !this.creds?.refreshToken) {
+      const sample = sampleData(this.now());
+      this.demo = true;
+      this.demoLocations = sample.locations;
+      this.demoCalls = sample.calls;
+    }
+  }
+
+  applyEnvironment(env) {
+    const input = {};
+    if (typeof env.WEBEX_CLIENT_ID === 'string' && env.WEBEX_CLIENT_ID.trim()) input.clientId = env.WEBEX_CLIENT_ID;
+    if (typeof env.WEBEX_CLIENT_SECRET === 'string' && env.WEBEX_CLIENT_SECRET.trim()) input.clientSecret = env.WEBEX_CLIENT_SECRET;
+    if (typeof env.WEBEX_REFRESH_TOKEN === 'string' && env.WEBEX_REFRESH_TOKEN.trim()) input.refreshToken = env.WEBEX_REFRESH_TOKEN;
+    if (typeof env.WEBEX_PUBLIC_BASE_URL === 'string' && env.WEBEX_PUBLIC_BASE_URL.trim()) input.publicBaseUrl = env.WEBEX_PUBLIC_BASE_URL;
+    if (Object.keys(input).length === 0) return;
+    const merged = mergeCredentials(this.creds, input);
+    const problem = validateCredentials(merged);
+    if (problem) {
+      this.lastError = 'The Webex credentials in the environment could not be used.';
+      this.log('warn', 'env_credentials_rejected', {});
+      return;
+    }
+    this.creds = merged;
   }
 
   setListener(listener) {

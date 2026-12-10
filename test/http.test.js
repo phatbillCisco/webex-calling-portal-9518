@@ -9,12 +9,11 @@ import { createPortal } from '../server/portal.js';
 test('serves the portal, blocks cross-site posts, and previews sample calls', async () => {
   const dir = fs.mkdtempSync(path.join(os.tmpdir(), 'wxc-http-'));
   const portal = createPortal({ dataDir: dir, autoSeed: false, timers: false });
-  const app = createApp({ portal, origins: () => allowed });
+  const app = createApp({ portal });
   const server = await new Promise((resolve) => {
     const listening = app.listen(0, '127.0.0.1', () => resolve(listening));
   });
   const { port } = server.address();
-  const allowed = [`http://127.0.0.1:${port}`, `http://localhost:${port}`];
   const base = `http://127.0.0.1:${port}`;
   try {
     const home = await fetch(`${base}/`);
@@ -27,10 +26,22 @@ test('serves the portal, blocks cross-site posts, and previews sample calls', as
 
     const blocked = await fetch(`${base}/api/demo`, {
       method: 'POST',
-      headers: { 'content-type': 'application/json', origin: 'https://evil.example', 'x-csrf-token': token, cookie: `portal_csrf=${token}` },
+      headers: {
+        'content-type': 'application/json',
+        origin: 'https://evil.example',
+        'sec-fetch-site': 'cross-site',
+        'x-csrf-token': token,
+        cookie: `portal_csrf=${token}`,
+      },
       body: '{}',
     });
     assert.equal(blocked.status, 403);
+    const missingOrigin = await fetch(`${base}/api/demo`, {
+      method: 'POST',
+      headers: { 'content-type': 'application/json', 'x-csrf-token': token, cookie: `portal_csrf=${token}` },
+      body: '{}',
+    });
+    assert.equal(missingOrigin.status, 403);
 
     const preview = await fetch(`${base}/api/demo`, {
       method: 'POST',

@@ -9,6 +9,7 @@
   },
   "scripts": {
     "start": "node server/index.js",
+    "build": "node --check server/index.js && node --check server/http.js && node --check server/portal.js && node --check server/domain.js && node --check server/webex.js && node --check server/secrets.js && node --check server/log.js && node --check cursor/identity.js",
     "test": "node --test"
   },
   "dependencies": {
